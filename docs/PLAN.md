@@ -87,7 +87,11 @@ Qdrant 곡 621곡, 추천 결과(request\_track) 2,492건, 별점이 달린 추�
 | redis | 캐시, 7장부터 사용 | 메모리 256MB |
 
 - Qdrant 컨테이너도 함께 띄운다(추천 API가 의존). 부하 생성기는 컨테이너 밖 호스트에서 실행한다.
-- 노트북 사양(CPU, RAM, OS)을 여기에 기록한다: (작성 예정)
+- 노트북 사양: Intel Core i5-10210U @ 1.60GHz (물리 4코어 / 논리 8), RAM 약 7.8GB (8,390,295,552 bytes), Windows 11 Home 10.0.26200. Docker Desktop(WSL2), `.wslconfig` 없음(기본 상한 = RAM의 절반)
+- 저장 위치: C 드라이브 여유가 약 4GB뿐이라, 대용량 파일은 전부 D 드라이브에 둔다.
+  - DB 덤프·Qdrant 백업: `D:\git-work\docker-backup\` (D 루트는 폴더 생성 권한이 없어 이 경로로 정함)
+  - 더미 데이터 CSV: D 드라이브 (경로는 2단계에서 확정, 저장소에는 생성 스크립트만 커밋)
+  - Docker 디스크 이미지(ext4.vhdx): C → D 드라이브로 이동
 
 ### 더미 데이터 설계
 
@@ -121,6 +125,9 @@ k6로 GET /daily-tracks/yesterday(개선 ①)와 GET /playlists/popular(개선 �
 공정한 비교 조건:
 
 - 매 측정 전 DB 덤프 복원, 다른 프로그램 종료
+- 측정 중에는 다른 프로젝트 컨테이너(`maple-backend-postgres-1`)를 멈추고, 측정이 끝나면 다시 켠다
+- 이미지·런타임 버전 고정 (측정 기간에 바꾸지 않는다): JRE `eclipse-temurin:17.0.21.1_2-jre` (OpenJDK 17.0.21.1+2), 빌드 JDK `eclipse-temurin:17.0.21.1_2-jdk`, MySQL `mysql:8-oracle` (8.4.7), Qdrant `v1.17.1`, Redis `7`
+- 컨테이너 설정: `backend/songrec/docker-compose.yml` (M2 상한, JVM 힙 60%, 버퍼 풀 768MB, temptable 256MB, 스왑 금지, 앱·DB 시간대 Asia/Seoul)
 - 베이스라인 결과는 개선 전 커밋 해시와 함께 기록
 - 절대값보다 개선 비율로 서술 (로컬 환경이라 절대값의 의미가 작다)
 

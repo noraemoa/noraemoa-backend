@@ -1,0 +1,33 @@
+# Compose 첫 기동 직후 대기 상태 메모리 (M2 출발값 확인용, 부하 없음)
+# - 일시: 2026-11-24 (시각 미기록, app 기동 약 4분 후)
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로 (아래 "원본" 구간은 수정하지 않음)
+# - 환경: 로컬 Docker Desktop(WSL2), docs/PLAN.md 4장 사양, backend/songrec/docker-compose.yml (DB TZ 추가 전)
+# - 데이터: 2026-11-24 덤프(songrec-20261124.sql) 복원 상태, 더미 데이터 적재 전
+# - maple-backend-postgres-1(다른 프로젝트)은 켜져 있던 상태
+
+# ===== 원본 =====
+
+>docker compose ps
+NAME                IMAGE                   COMMAND                   SERVICE   CREATED          STATUS                    PORTS
+noraemoa-app-1      noraemoa-app            "java -jar app.jar"       app       4 minutes ago    Up 4 minutes              0.0.0.0:8080->8080/tcp
+noraemoa-db-1       mysql:8-oracle          "docker-entrypoint.s…"   db        19 minutes ago   Up 18 minutes (healthy)   0.0.0.0:3306->3306/tcp, 33060/tcp
+noraemoa-qdrant-1   qdrant/qdrant:v1.17.1   "./entrypoint.sh"         qdrant    18 minutes ago   Up 4 minutes              0.0.0.0:6333-6334->6333-6334/tcp
+noraemoa-redis-1    redis:7                 "docker-entrypoint.s…"   redis     4 minutes ago    Up 4 minutes              0.0.0.0:6379->6379/tcp
+
+D:\git-work\noraemoa-backend\backend\songrec>docker stats --no-stream
+CONTAINER ID   NAME                       CPU %     MEM USAGE / LIMIT     MEM %     NET I/O         BLOCK I/O   PIDS
+2c9d9c90208a   noraemoa-app-1             0.68%     315.7MiB / 768MiB     41.11%    196kB / 136kB   0B / 0B     37
+afedf3ed6c17   noraemoa-redis-1           0.57%     11.15MiB / 128MiB     8.71%     1.06kB / 0B     0B / 0B     6
+a7e90e237356   noraemoa-qdrant-1          1.35%     80.38MiB / 384MiB     20.93%    8kB / 6.89kB    0B / 0B     16
+07bef1f82b47   noraemoa-db-1              1.17%     558.4MiB / 1.5GiB     36.36%    138kB / 194kB   0B / 0B     66
+de3ae0e2dac0   maple-backend-postgres-1   0.00%     28.54MiB / 3.734GiB   0.75%     1.67kB / 0B     0B / 0B     6
+
+D:\git-work\noraemoa-backend\backend\songrec>docker compose exec app java -XshowSettings:vm -version
+Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -Duser.timezone=Asia/Seoul
+VM settings:
+    Max. Heap Size (Estimated): 446.62M
+    Using VM: OpenJDK 64-Bit Server VM
+
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
