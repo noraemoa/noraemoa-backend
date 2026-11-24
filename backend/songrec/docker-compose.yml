@@ -1,0 +1,77 @@
+# noraemoa 2차 성능 개선용 로컬 측정 환경 (docs/PLAN.md 4장)
+# 실행: backend/songrec 에서 `docker compose up -d --build`
+# 비밀값은 같은 폴더의 .env 에서 읽는다 (이 파일에는 적지 않는다).
+# 리소스 상한은 M2 출발값이다. docker stats 실측 후 확정한다 (docs/interview/design-decisions.md).
+
+name: noraemoa
+
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      # application-local.properties 의 localhost 접속지를 컨테이너 이름으로 덮어쓴다 (코드 수정 없음)
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/songrec?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      QDRANT_URL: http://qdrant:6333
+      # 힙 = 컨테이너 상한의 60%. 컨테이너 기본 시간대가 UTC라 LocalDate.now()가 한국 날짜와 어긋나지 않게 고정
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -Duser.timezone=Asia/Seoul
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    cpus: 2
+    mem_limit: 768m
+    memswap_limit: 768m   # 스왑 금지: 상한을 넘으면 느려지는 대신 바로 드러나게
+
+  db:
+    image: mysql:8-oracle   # 현재 로컬 이미지 = MySQL 8.4.7
+    environment:
+      MYSQL_DATABASE: songrec
+      MYSQL_USER: social-media-user
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD가 필요합니다}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env에 MYSQL_ROOT_PASSWORD가 필요합니다}
+      # NOW()/CURDATE()를 앱(Asia/Seoul)과 같은 날짜 기준으로 맞춘다. EXPLAIN 등에서 CURDATE()를 쓸 때 날짜가 어긋나지 않게
+      TZ: Asia/Seoul
+    command:
+      - --innodb-buffer-pool-size=768M
+      - --temptable-max-ram=256M
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    cpus: 2
+    mem_limit: 1536m
+    memswap_limit: 1536m
+
+  qdrant:
+    image: qdrant/qdrant:v1.17.1
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    cpus: 0.5
+    mem_limit: 384m
+    memswap_limit: 384m
+
+  redis:
+    image: redis:7
+    # maxmemory 는 컨테이너 상한(128MB)보다 작게. 축출 정책·영속화는 개선 ②(12/1)에서 정한다
+    command: ["redis-server", "--maxmemory", "96mb"]
+    ports:
+      - "6379:6379"
+    cpus: 0.5
+    mem_limit: 128m
+    memswap_limit: 128m
+
+volumes:
+  mysql-data:
+  qdrant-data:
