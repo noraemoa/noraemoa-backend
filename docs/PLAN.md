@@ -105,7 +105,9 @@ Qdrant 곡 621곡, 추천 결과(request\_track) 2,492건, 별점이 달린 추�
 
 - 적재: 스크립트로 CSV를 만들고 DB 벨크 적재 명령(예: MySQL LOAD DATA)으로 넣는다. JPA saveAll은 너무 느려서 쓰지 않는다.
 - 규모 조정: 100만 → 500만 → 1,000만 건 순서로 늘리고, 적재가 30분 이내인 최대치로 확정한다.
-- 재현성: 적재한 뒤 DB 덤프를 떠 두고, 매 측정 전에 복원한다.
+  - (2026-11-26~28 결정) 100만 건(활동 데이터 기준, 사용자·곡 포함 약 120만 행)으로 시작한다. 적재 3분 26초, DB 200.5MB(버퍼 풀 768MB 안에 들어감). 베이스라인에서 병목이 미미하면 500만으로 늘린다.
+  - 생성기·적재·검증: `backend/songrec/perf/dummy/` (시드 20261126, 기준일 2026-11-25)
+- 재현성: 적재한 뒤 DB 덤프를 떠 둔다 (`D:\git-work\docker-backup\songrec-dummy-1m-20261128.sql`). 두 대상 API는 데이터를 바꾸지 않는 GET이라 매 측정 전 복원은 하지 않고, 데이터가 망가졌을 때만 복원한다.
 
 ## 5. 측정 계획
 
@@ -124,7 +126,8 @@ k6로 GET /daily-tracks/yesterday(개선 ①)와 GET /playlists/popular(개선 �
 
 공정한 비교 조건:
 
-- 매 측정 전 DB 덤프 복원, 다른 프로그램 종료
+- 매 측정 전 절차(R1): `shift-dates.sql`로 "어제" 맞추기 → 앱·DB 재시작 → 1분 워밍업 → 측정. 다른 프로그램 종료
+  - 매번 덤프를 복원하지 않는 이유: 대상 API가 읽기 전용이라 데이터가 바뀌지 않는다. 캐시 상태(버퍼 풀)는 재시작 + 워밍업으로 매 회차 같게 맞춘다
 - 측정 중에는 다른 프로젝트 컨테이너(`maple-backend-postgres-1`)를 멈추고, 측정이 끝나면 다시 켠다
 - 이미지·런타임 버전 고정 (측정 기간에 바꾸지 않는다): JRE `eclipse-temurin:17.0.21.1_2-jre` (OpenJDK 17.0.21.1+2), 빌드 JDK `eclipse-temurin:17.0.21.1_2-jdk`, MySQL `mysql:8-oracle` (8.4.7), Qdrant `v1.17.1`, Redis `7`
 - 컨테이너 설정: `backend/songrec/docker-compose.yml` (M2 상한, JVM 힙 60%, 버퍼 풀 768MB, temptable 256MB, 스왑 금지, 앱·DB 시간대 Asia/Seoul)

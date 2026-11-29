@@ -1,0 +1,44 @@
+# 더미 데이터 100만 건(1단계) 적재 후 검증 결과
+# - 일시: 2026-11-26 (적재 18:15:43 직후, 시각 미기록)
+# - 실행자: 사용자 직접 실행 (perf/dummy/shift-dates.sql, perf/dummy/verify-dummy.sql), 출력 원문 그대로
+# - shift-dates.sql: anchor_before 2026-11-25, shift_days 0 (측정 전날 = 기준일), UPDATE 13.07 sec, Rows matched 500000 Changed 0, yesterday_rows 3000
+# - 테이블 크기(information_schema, AI가 조회): songrec 전체 200.5MB, daily_track 70.7MB, playlist_likes 53.1MB, track_likes 28.1MB, users 23.1MB, playlists 8.5MB, playlist_track 7.5MB, tracks 7.0MB
+#   → 버퍼 풀(768MB) 안에 전부 들어가는 크기
+
+# ===== 원본 (verify-dummy.sql) =====
+
+t       cnt
+users   100000
+tracks(dummy)   49367
+playlists       50000
+playlist_track  50000
+playlist_likes  300000
+track_likes     150000
+daily_track     500000
+anchor  anchor_rows     yesterday_rows
+2026-11-25      3000    3000
+public_pct      deleted_pct
+29.6    2.0
+what    top20_pct
+playlist_likes by playlist      80.1
+what    top20_pct
+track_likes by track    80.0
+what    top20_pct
+playlist_likes by user  80.1
+uk      dup
+users.email     0
+tracks.spotify_id       0
+playlists(user,template)        0
+playlist_track(playlist,track)  0
+playlist_likes(user,playlist)   0
+track_likes(user,track) 0
+daily_track(user,date)  0
+fk      orphan
+playlists.user_id       0
+playlist_track.track_id 0
+playlist_track.playlist_id      0
+playlist_likes.playlist_id      0
+playlist_likes.user_id  0
+track_likes.track_id    0
+daily_track.track_id    0
+daily_track.user_id     0

@@ -1,0 +1,46 @@
+# GET /daily-tracks/yesterday 요청 1번당 JDBC 쿼리 수 (개선 전, N+1 확인)
+# - 일시: 2026-11-29 (시각 미기록)
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 환경: 로컬 Docker Compose (docs/PLAN.md 4·5장), 코드 기준 커밋 e3711af (앱 코드 변경 없음)
+# - 데이터: 더미 100만 건(K1), 어제 daily_track 3,000건
+# - 도구: k6 1 VU 1회 (--vus 1 --iterations 1 → 스크립트의 단계 시나리오는 무시됨, 표의 0은 정상)
+#         Hibernate generate_statistics 의 세션별 "JDBC statements" 로그
+# - 명령:
+#   k6 run --vus 1 --iterations 1 -e API=yesterday perf\k6\read-apis.js
+#   docker compose logs --since 2m app | findstr /c:"JDBC statements"
+
+# ===== 원본 =====
+
+execution: local
+        script: perf\k6\read-apis.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 10m30s max duration (incl. graceful stop):
+              * default: 1 iterations shared among 1 VUs (maxDuration: 10m0s, gracefulStop: 30s)
+
+INFO[0009] 조건 확인: 어제 3000건, 응답 크기 621708 bytes           source=console
+API=yesterday  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    0        0.0      0.0      0.0      0.0      0.0      0.0
+vu100   0        0.0      0.0      0.0      0.0      0.0      0.0
+vu200   0        0.0      0.0      0.0      0.0      0.0      0.0
+
+running (00m15.7s), 0/1 VUs, 1 complete and 0 interrupted iterations
+default ✓ [======================================] 1 VUs  00m06.0s/10m0s  1/1 shared iters
+
+app-1  |     9805190 nanoseconds spent preparing 1 JDBC statements;
+app-1  |     34085863 nanoseconds spent executing 1 JDBC statements;
+app-1  |     2789800 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     85510055 nanoseconds spent executing 2 JDBC statements;
+app-1  |     543708062 nanoseconds spent preparing 5725 JDBC statements;
+app-1  |     5356811585 nanoseconds spent executing 5725 JDBC statements;
+app-1  |     333557931 nanoseconds spent preparing 5725 JDBC statements;
+app-1  |     4500619168 nanoseconds spent executing 5725 JDBC statements;
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - 5725 세션 2개 = setup()의 조건 확인 요청 1번 + 본 요청 1번
+# - 5725 = 1(어제 3,000건 조회) + 3,000(사용자, 모두 다른 사람) + 2,724(서로 다른 곡 수, 11/26 생성기 시험 실행 집계)
+#   → 실행 전 계산한 예상값과 일치
+# - 1·2 세션은 로그인 관련 요청으로 보임 (추정)
+# - 본 요청: 실행 4.50초 / 5,725 ≈ 쿼리당 0.79ms (계산값). 쿼리 하나가 아니라 왕복 횟수가 문제
+# - 첫 호출(5.36초)이 두 번째(4.50초)보다 느림: 재시작 직후 JIT·버퍼 풀 영향으로 보임 (추정)
