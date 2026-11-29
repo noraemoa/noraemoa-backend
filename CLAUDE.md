@@ -85,6 +85,9 @@ docs/
     └── expected-questions.md # 예상 질문과 답변
 ```
 
+- **로컬 전용(커밋하지 않음)**: `docs/interview/`, `docs/dev-log/`, `docs/ai-usage.md`. 사용자가 직접 검토해 노션으로 옮긴다. `.git/info/exclude`로 제외되어 있으며, 커밋 대상에 넣지 않는다.
+- 커밋하는 문서: `docs/PLAN.md`, `docs/perf/` (측정 결과와 원본은 재현 근거라 저장소에 둔다)
+
 ### 5-1. 개발일지 `docs/dev-log/YYYY-MM-DD.md`
 
 ```markdown
