@@ -1,0 +1,31 @@
+# GET /playlists/popular 요청 1번당 JDBC 쿼리 수 (개선 전)
+# - 일시: 2026-11-29, popular 베이스라인 1회차 직후 (같은 앱 프로세스, StartedAt 2026-11-29T11:18:44Z)
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 환경·데이터: 2026-11-29-nplus1-count.txt 와 같음
+# - 명령:
+#   k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js
+#   docker compose logs --since 2m app | findstr /c:"JDBC statements"
+
+# ===== 원본 =====
+
+INFO[0001] 조건 확인: 인기 목록 0페이지 10건                         source=console
+API=popular  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    0        0.0      0.0      0.0      0.0      0.0      0.0
+vu100   0        0.0      0.0      0.0      0.0      0.0      0.0
+vu200   0        0.0      0.0      0.0      0.0      0.0      0.0
+
+running (00m02.0s), 0/1 VUs, 1 complete and 0 interrupted iterations
+default ✓ [======================================] 1 VUs  00m00.4s/10m0s  1/1 shared iters
+
+app-1  |     4611476 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     61471512 nanoseconds spent executing 2 JDBC statements;
+app-1  |     1108879 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     639707356 nanoseconds spent executing 2 JDBC statements;
+app-1  |     419419 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     328948179 nanoseconds spent executing 2 JDBC statements;
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - 세션 3개: 로그인(추정) / setup()의 조건 확인 요청 / 본 요청
+# - popular 요청 1번 = 쿼리 2개 (목록 1 + Page 전체 개수 1). 코드로 예상한 값과 일치. N+1 없음
+# - 본 요청 쿼리 2개 실행 0.33초(혼자일 때). 쿼리 수가 아니라 쿼리 한 개의 계산량(매번 집계)이 문제 → H3

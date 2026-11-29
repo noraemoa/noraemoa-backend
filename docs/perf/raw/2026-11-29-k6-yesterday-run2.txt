@@ -1,0 +1,27 @@
+# GET /daily-tracks/yesterday 베이스라인 2회차 (개선 전) — 콘솔 출력과 종료 후 확인
+# - 일시: 2026-11-29, app 재시작 StartedAt 2026-11-29T10:44:23Z (= 19:44:23 KST) 직후 시작
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: 1회차와 동일 (2026-11-29-k6-yesterday-run1.txt 머리말 참고)
+# - k6 요약 원본 JSON: 2026-11-29-k6-yesterday-run2.json
+
+# ===== k6 =====
+
+API=yesterday  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    223      1.2      43587.2  60000.7  60003.0  60004.1  40.4
+vu100   470      2.6      40635.1  60000.5  60005.4  60024.1  84.9
+vu200   67241    373.6    0.0      0.0      0.0      60112.1  100.0
+
+running (13m09.9s), 000/200 VUs, 67984 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=true Restarts=0 StartedAt=2026-11-29T10:44:23.875071794Z
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - 1회차와 같은 양상: vu200 단계에서 app OOM 종료, vu50·vu100은 p95가 k6 타임아웃(60초)에 걸림

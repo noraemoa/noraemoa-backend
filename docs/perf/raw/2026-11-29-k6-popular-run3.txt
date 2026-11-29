@@ -1,0 +1,51 @@
+# GET /playlists/popular 베이스라인 3회차 (개선 전) — 콘솔 출력과 종료 후 확인
+# - 일시: 2026-11-29, app 시작 완료 21:02:01 KST (Started SongrecApplication in 35.344 seconds) 직후 시작
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: popular 1회차와 동일 (2026-11-29-k6-popular-run1.txt 머리말 참고)
+# - k6 요약 원본 JSON: 2026-11-29-k6-popular-run3.json
+
+# ===== 절차 =====
+
+> docker compose exec -T db sh -c "exec mysql -uroot -p$MYSQL_ROOT_PASSWORD songrec" < perf\dummy\shift-dates.sql
+anchor_before   shift_days
+2026-11-28      0
+anchor_after    yesterday_rows
+2026-11-28      3000
+
+> docker compose restart db app
+ ✔ Container noraemoa-db-1   Started   12.4s
+ ✔ Container noraemoa-app-1  Started   10.7s
+
+> docker compose logs --since 2m app | findstr /c:"Started SongrecApplication"   (6번째 시도에 출력)
+app-1  | 2026-11-29T21:02:01.048+09:00  INFO 1 --- [songrec] [           main] c.noraemoa.songrec.SongrecApplication    : Started SongrecApplication in 35.344 seconds (process running for 40.028)
+
+# ===== k6 =====
+
+     scenarios: (100.00%) 4 scenarios, 200 max VUs, 14m0s max duration (incl. graceful stop):
+              * warmup: 10 looping VUs for 1m0s (gracefulStop: 1m0s)
+              * vu50: 50 looping VUs for 3m0s (startTime: 2m0s, gracefulStop: 1m0s)
+              * vu100: 100 looping VUs for 3m0s (startTime: 6m0s, gracefulStop: 1m0s)
+              * vu200: 200 looping VUs for 3m0s (startTime: 10m0s, gracefulStop: 1m0s)
+
+INFO[0005] 조건 확인: 인기 목록 0페이지 10건                         source=console
+WARN[0493] Request Failed                                error="Get \"http://localhost:8080/playlists/popular?page=0&size=10\": request timeout"
+WARN[0499] Request Failed                                error="Get \"http://localhost:8080/playlists/popular?page=0&size=10\": request timeout"
+API=popular  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    355      2.0      27726.4  35988.2  40389.6  44099.1  0.0
+vu100   536      3.0      38209.8  51836.2  57460.0  60050.2  24.1
+vu200   1141     6.3      30334.4  47709.8  51013.2  53635.2  62.0
+
+running (13m43.1s), 000/200 VUs, 2152 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=false Restarts=0 StartedAt=2026-11-29T12:01:20.854713001Z
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - WARN 2건(493초, 499초)은 vu100 단계(360~540초) 중 k6 60초 타임아웃. vu100 max 60,050.2ms와 일치

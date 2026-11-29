@@ -1,0 +1,36 @@
+# GET /playlists/popular 베이스라인 1회차 (개선 전) — 콘솔 출력
+# - 일시: 2026-11-29 (시각 미기록)
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: yesterday 1회차와 동일 (2026-11-29-k6-yesterday-run1.txt 머리말 참고). 페이지 분포 P2 (80% 0페이지, 20% 1~9페이지), size 10
+# - k6 요약 원본 JSON: 2026-11-29-k6-popular-run1.json
+
+# ===== k6 =====
+
+API=popular  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    402      2.2      23512.2  32695.4  36607.0  39690.4  0.0
+vu100   524      2.9      34905.0  56249.5  59854.6  60257.7  34.7
+vu200   1137     6.3      30829.0  47355.9  51616.1  59393.6  61.6
+
+running (13m37.2s), 000/200 VUs, 2191 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# ===== docker stats (측정 중 한 시점, 단계 미기록) =====
+
+CONTAINER ID   NAME                CPU %     MEM USAGE / LIMIT   MEM %     NET I/O           BLOCK I/O   PIDS
+a15e4f27593a   noraemoa-db-1       207.91%   601.7MiB / 1.5GiB   39.18%    2.57MB / 96.5MB   0B / 0B     65
+8c7051323baa   noraemoa-app-1      2.84%     570.6MiB / 768MiB   74.30%    97.6MB / 5.35MB   0B / 0B     228
+afedf3ed6c17   noraemoa-redis-1    0.79%     10.08MiB / 128MiB   7.87%     3.63kB / 0B       0B / 0B     6
+a7e90e237356   noraemoa-qdrant-1   0.18%     149MiB / 384MiB     38.80%    93.9kB / 114kB    0B / 0B     17
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=false Restarts=0 StartedAt=2026-11-29T11:18:44.005123381Z
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - db CPU 208%(상한 포화), app CPU 2.8% → 앱은 거의 놀고 DB가 병목
+# - app OOM 종료 없음. vu200까지 앱이 살아 있었음 (yesterday와 다름)

@@ -1,0 +1,27 @@
+# docker stats: GET /daily-tracks/yesterday 베이스라인 1회차 vu50 단계 중 (개선 전)
+# - 일시: 2026-11-29 (시각 미기록)
+# - 실행자: 사용자 직접 실행 (docker stats --no-stream, 한 시점 스냅샷), 출력 원문 그대로
+# - 상한: app 2 CPU / 768MiB, db 2 CPU / 1536MiB, qdrant 0.5 / 384MiB, redis 0.5 / 128MiB (스왑 금지)
+# - 비교 기준: 2026-11-24-docker-stats-idle.txt (유휴 app 315.7MiB, db 558.4MiB, qdrant 80.38MiB, redis 11.15MiB)
+
+# ===== 원본 =====
+
+CONTAINER ID   NAME                CPU %     MEM USAGE / LIMIT   MEM %     NET I/O          BLOCK I/O   PIDS
+a15e4f27593a   noraemoa-db-1       201.09%   626MiB / 1.5GiB     40.75%    123MB / 340MB    0B / 0B     65
+8c7051323baa   noraemoa-app-1      146.04%   636.6MiB / 768MiB   82.88%    343MB / 163MB    0B / 0B     82
+afedf3ed6c17   noraemoa-redis-1    0.46%     10.07MiB / 128MiB   7.87%     3.19kB / 0B      0B / 0B     6
+a7e90e237356   noraemoa-qdrant-1   0.31%     148.9MiB / 384MiB   38.76%    85.6kB / 105kB   0B / 0B     17
+
+# ===== 원본 2: 같은 1회차 vu200 단계 중 =====
+
+CONTAINER ID   NAME                CPU %     MEM USAGE / LIMIT   MEM %     NET I/O          BLOCK I/O   PIDS
+a15e4f27593a   noraemoa-db-1       206.50%   631.7MiB / 1.5GiB   41.13%    582MB / 1.61GB   0B / 0B     68
+8c7051323baa   noraemoa-app-1      159.68%   764.3MiB / 768MiB   99.52%    1.61GB / 742MB   0B / 0B     228
+afedf3ed6c17   noraemoa-redis-1    0.36%     10.2MiB / 128MiB    7.97%     3.19kB / 0B      0B / 0B     6
+a7e90e237356   noraemoa-qdrant-1   0.12%     148.9MiB / 384MiB   38.76%    85.6kB / 105kB   0B / 0B     17
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - db CPU 201% = 상한 2 CPU를 다 씀. 커넥션 30개가 PK 조회를 쉬지 않고 보내는 상태로 보임 (추정)
+# - app 메모리 vu50 636.6MiB(82.9%) → vu200 764.3MiB(99.5%): 상한에 닿음. PIDS 82 → 228 (요청 처리 스레드 증가로 보임, 추정)
+#   OOM 종료 여부는 1회차 종료 후 docker inspect 로 확인 예정
+# - BLOCK I/O 0B: 디스크 읽기 없음 → 데이터가 버퍼 풀 안에 다 있음 (DB 200.5MB < 768MB)

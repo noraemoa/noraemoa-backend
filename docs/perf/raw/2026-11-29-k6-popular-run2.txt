@@ -1,0 +1,24 @@
+# GET /playlists/popular 베이스라인 2회차 (개선 전) — 콘솔 출력과 종료 후 확인
+# - 일시: 2026-11-29, app 재시작 StartedAt 2026-11-29T11:43:32Z (= 20:43:32 KST) 직후 시작
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: popular 1회차와 동일 (2026-11-29-k6-popular-run1.txt 머리말 참고)
+# - k6 요약 원본 JSON: 2026-11-29-k6-popular-run2.json
+
+# ===== k6 =====
+
+API=popular  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    363      2.0      27260.5  35216.2  39827.9  42790.0  0.0
+vu100   523      2.9      39441.0  50271.9  53429.3  57637.8  25.4
+vu200   1130     6.3      31441.7  47419.6  51602.6  59491.3  62.3
+
+running (13m47.3s), 000/200 VUs, 2115 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=false Restarts=0 StartedAt=2026-11-29T11:43:32.952459443Z
