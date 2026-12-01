@@ -130,6 +130,8 @@ k6로 GET /daily-tracks/yesterday(개선 ①)와 GET /playlists/popular(개선 �
   - 매번 덤프를 복원하지 않는 이유: 대상 API가 읽기 전용이라 데이터가 바뀌지 않는다. 캐시 상태(버퍼 풀)는 재시작 + 워밍업으로 매 회차 같게 맞춘다
 - 측정 중에는 다른 프로젝트 컨테이너(`maple-backend-postgres-1`)를 멈추고, 측정이 끝나면 다시 켠다
 - 이미지·런타임 버전 고정 (측정 기간에 바꾸지 않는다): JRE `eclipse-temurin:17.0.21.1_2-jre` (OpenJDK 17.0.21.1+2), 빌드 JDK `eclipse-temurin:17.0.21.1_2-jdk`, MySQL `mysql:8-oracle` (8.4.7), Qdrant `v1.17.1`, Redis `7`
+  - (2026-12-01) JRE·JDK 태그가 2026-11-30에 같은 이름으로 다시 올라와 내용이 바뀌었다. 베이스라인 때 이미지로 맞추기 위해 Dockerfile에 linux/amd64 다이제스트까지 고정했다 (JRE `sha256:ed526906...`, JDK `sha256:efa5ebe0...`)
+  - 나머지는 로컬 이미지를 그대로 쓰고 `docker compose pull`을 하지 않는다. 2026-12-01 기준 로컬 이미지 ID: mysql:8-oracle `20d0be4ee452`, redis:7 `2e1c703aab5f`, qdrant v1.17.1 `e0f50bf8ac92`
 - 컨테이너 설정: `backend/songrec/docker-compose.yml` (M2 상한, JVM 힙 60%, 버퍼 풀 768MB, temptable 256MB, 스왑 금지, 앱·DB 시간대 Asia/Seoul)
 - 베이스라인 결과는 개선 전 커밋 해시와 함께 기록
 - 절대값보다 개선 비율로 서술 (로컬 환경이라 절대값의 의미가 작다)
