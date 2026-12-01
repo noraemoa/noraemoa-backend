@@ -10,6 +10,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -30,6 +31,10 @@ import org.hibernate.annotations.UpdateTimestamp;
     name = "daily_track",
     uniqueConstraints = {
         @UniqueConstraint(columnNames = {"user_id", "selected_date"})
+    },
+    // 날짜로만 찾는 조회(어제의 한 곡)용. 위 유니크 키는 user_id가 앞이라 날짜만으로는 쓸 수 없다
+    indexes = {
+        @Index(name = "idx_daily_track_selected_date", columnList = "selected_date")
     }
 )
 @Getter

@@ -1,0 +1,50 @@
+# 개선 ① 중간 확인: fetch join + selected_date 인덱스 (k6 재측정 전 단건 확인)
+# - 일시: 2026-12-01, app 시작 완료 19:01:53 KST (Started SongrecApplication in 134.465 seconds, 인덱스 생성 포함으로 보임)
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 코드: findAllByDate fetch join + DailyTrack @Index(idx_daily_track_selected_date, selected_date), ddl-auto=update 로 생성
+# - 이미지: Dockerfile 베이스 이미지 다이제스트 고정 (JRE sha256:ed526906..., JDK sha256:efa5ebe0...) 후 재빌드
+# - 비교 대상: 2026-12-01-fetchjoin-before-index.txt (인덱스 전), 2026-11-29-nplus1-count.txt (개선 전)
+# - SHOW INDEX 는 실행하지 않음. EXPLAIN 에서 idx_daily_track_selected_date 사용으로 인덱스 존재 확인
+
+# ===== EXPLAIN ANALYZE (3회) =====
+EXPLAIN ANALYZE SELECT dt.*, u.*, t.* FROM daily_track dt JOIN users u ON u.id = dt.user_id JOIN tracks t ON t.id = dt.track_id WHERE dt.selected_date = CURDATE() - INTERVAL 1 DAY;
+
+-- 1회 (0.55 sec)
+-> Nested loop inner join  (cost=3150 rows=3000) (actual time=18.9..520 rows=3000 loops=1)
+    -> Nested loop inner join  (cost=2100 rows=3000) (actual time=6.06..205 rows=3000 loops=1)
+        -> Index lookup on dt using idx_daily_track_selected_date (selected_date=(curdate() - interval 1 day))  (cost=1050 rows=3000) (actual time=4.68..61.5 rows=3000 loops=1)
+        -> Single-row index lookup on t using PRIMARY (id=dt.track_id)  (cost=0.25 rows=1) (actual time=0.047..0.0471 rows=1 loops=3000)
+    -> Single-row index lookup on u using PRIMARY (id=dt.user_id)  (cost=0.25 rows=1) (actual time=0.104..0.104 rows=1 loops=3000)
+
+-- 2회 (0.30 sec)
+-> Nested loop inner join  (cost=3150 rows=3000) (actual time=6.48..179 rows=3000 loops=1)
+    -> Nested loop inner join  (cost=2100 rows=3000) (actual time=6.15..82.1 rows=3000 loops=1)
+        -> Index lookup on dt using idx_daily_track_selected_date (selected_date=(curdate() - interval 1 day))  (cost=1050 rows=3000) (actual time=5.57..33.5 rows=3000 loops=1)
+        -> Single-row index lookup on t using PRIMARY (id=dt.track_id)  (cost=0.25 rows=1) (actual time=0.0156..0.0157 rows=1 loops=3000)
+    -> Single-row index lookup on u using PRIMARY (id=dt.user_id)  (cost=0.25 rows=1) (actual time=0.0317..0.0318 rows=1 loops=3000)
+
+-- 3회 (0.13 sec)
+-> Nested loop inner join  (cost=3150 rows=3000) (actual time=1.7..121 rows=3000 loops=1)
+    -> Nested loop inner join  (cost=2100 rows=3000) (actual time=1.68..74.6 rows=3000 loops=1)
+        -> Index lookup on dt using idx_daily_track_selected_date (selected_date=(curdate() - interval 1 day))  (cost=1050 rows=3000) (actual time=1.63..28.2 rows=3000 loops=1)
+        -> Single-row index lookup on t using PRIMARY (id=dt.track_id)  (cost=0.25 rows=1) (actual time=0.012..0.012 rows=1 loops=3000)
+    -> Single-row index lookup on u using PRIMARY (id=dt.user_id)  (cost=0.25 rows=1) (actual time=0.0148..0.0149 rows=1 loops=3000)
+
+# ===== 요청 1번당 쿼리 수와 실행 시간 =====
+> k6 run --vus 1 --iterations 1 -e API=yesterday perf\k6\read-apis.js
+INFO[0027] 조건 확인: 어제 3000건, 응답 크기 621708 bytes           source=console
+running (00m29.4s), 0/1 VUs, 1 complete and 0 interrupted iterations
+
+> docker compose logs --since 2m app | findstr /c:"JDBC statements"
+app-1  |     23370412 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     641998508 nanoseconds spent executing 2 JDBC statements;
+app-1  |     4265835 nanoseconds spent preparing 1 JDBC statements;
+app-1  |     784005528 nanoseconds spent executing 1 JDBC statements;
+app-1  |     1966079 nanoseconds spent preparing 1 JDBC statements;
+app-1  |     377721309 nanoseconds spent executing 1 JDBC statements;
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - 실행 계획: users 전체 스캔(10만 행) → daily_track 을 새 인덱스로 3,000행만 찾고, 곡·사용자를 PK로 3,000번씩 조회
+# - EXPLAIN ANALYZE: 인덱스 전 4.26 / 2.95 / 2.78초 → 인덱스 후 0.55 / 0.30 / 0.13초
+# - 본 요청 DB 실행: 개선 전 4.50초(쿼리 5,725개) → fetch join 3.94초(1개) → + 인덱스 0.38초(1개)
+# - 응답 크기 621,708 bytes 로 개선 전과 같음 (응답 내용 동일로 보임)
