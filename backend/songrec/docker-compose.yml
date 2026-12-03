@@ -13,6 +13,7 @@ services:
       # application-local.properties 의 localhost 접속지를 컨테이너 이름으로 덮어쓴다 (코드 수정 없음)
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/songrec?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
       QDRANT_URL: http://qdrant:6333
+      SPRING_DATA_REDIS_HOST: redis   # 개선 ② 캐시. 기본값 localhost 를 컨테이너 이름으로 덮어쓴다
       # 힙 = 컨테이너 상한의 60%. 컨테이너 기본 시간대가 UTC라 LocalDate.now()가 한국 날짜와 어긋나지 않게 고정
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -Duser.timezone=Asia/Seoul
     ports:
@@ -21,6 +22,8 @@ services:
       db:
         condition: service_healthy
       qdrant:
+        condition: service_started
+      redis:
         condition: service_started
     cpus: 2
     mem_limit: 768m
