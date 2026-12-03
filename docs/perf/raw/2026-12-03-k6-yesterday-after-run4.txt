@@ -1,0 +1,37 @@
+# GET /daily-tracks/yesterday 개선 ① 후 4회차 (fetch join + selected_date 인덱스)
+# - 일시: 2026-12-03, app StartedAt 2026-12-03T06:42:16Z (= 15:42:16 KST) 직후 시작
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: 1~3회차와 같음 (앱 이미지 3e7433bc17fc, 다시 빌드 안 함). 3회차까지 회차마다 빨라져서 안정 여부 확인용으로 추가 (V2)
+# - k6 요약 원본 JSON: 2026-12-03-k6-yesterday-after-run4.json
+
+# ===== k6 =====
+
+API=yesterday  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    1366     7.6      6572.6   9748.6   11361.2  15385.0  0.0
+vu100   1198     6.7      14411.4  26285.2  30667.7  45768.7  0.2
+vu200   1594     8.9      24792.5  60018.5  60269.3  61263.8  16.8
+
+running (14m02.9s), 000/200 VUs, 4408 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# 성공 건수 (JSON http_req_failed 의 fails 값): vu50 1366, vu100 1196, vu200 1326
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=false Restarts=0 StartedAt=2026-12-03T06:42:16.02514984Z
+
+# ===== 측정 직후 호스트 상태 (AI가 확인, 측정은 끝난 뒤라 측정 중 상태는 아님) =====
+# - 컨테이너 CPU: app 0.24%, db 1.18% (쉬는 중)
+# - 호스트 전체 CPU 3번 표본(2초 간격): 96.8% / 90.8% / 66.5%
+# - 5초 동안 프로세스별 CPU(코어 1개 = 100%): whale 브라우저 4개 프로세스 합 약 119%, VS Code 약 50%, UPSecurityInput 13.8%
+# - 누적 CPU 시간 상위: Notion 3개 프로세스 약 79,000초
+# - 마지막 부팅 2026-11-19, 전원 구성표 SAMSUNG MODE
+# → 기획서 5장의 "다른 프로그램 종료"가 지켜지지 않았고, 회차별 결과 차이에 호스트의 다른 프로그램 CPU 사용이 섞였을 가능성 (추정)
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - vu50 p50: 31.2s(1회, 12/1) → 16.0s(2회) → 8.3s(3회) → 6.6s(4회). 아직 안정되지 않음

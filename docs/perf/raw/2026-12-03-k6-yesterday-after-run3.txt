@@ -1,0 +1,37 @@
+# GET /daily-tracks/yesterday 개선 ① 후 3회차 (fetch join + selected_date 인덱스)
+# - 일시: 2026-12-03, app StartedAt 2026-12-03T06:16:18Z (= 15:16:18 KST) 직후 시작
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: 1·2회차와 같음. 앱 이미지 3e7433bc17fc 확인(AI) — OsivConfig 소스 수정은 이 측정 중에 했지만 다시 빌드하지 않아 측정에 반영되지 않음
+# - k6 요약 원본 JSON: 2026-12-03-k6-yesterday-after-run3.json
+#   (OUT 이 2026-12-01-...-run3.json 으로 저장되어 AI가 측정 날짜로 파일 이름만 바꿈)
+
+# ===== k6 =====
+
+API=yesterday  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    856      4.8      8318.5   27587.3  36425.9  39256.2  0.0
+vu100   923      5.1      17561.7  37436.8  52722.0  59719.8  1.5
+vu200   1139     6.3      33438.2  60137.4  60421.4  61718.7  42.2
+
+running (14m07.0s), 000/200 VUs, 3189 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# 성공 건수 (JSON http_req_failed 의 fails 값): vu50 856, vu100 909, vu200 658
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=false Restarts=0 StartedAt=2026-12-03T06:16:18.621243575Z
+
+# ===== 앱 로그 집계 (AI가 실행, 메시지가 나온 로그 줄 수. 줄 수 ≠ 에러 건수) =====
+#     798  active=30, idle=0
+#      66  active=29, idle=1
+#       6  active=28, idle=2
+#     315  Broken pipe
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - 회차가 갈수록 좋아짐: vu50 p50 31.2s(1회, 12/1) → 16.0s(2회) → 8.3s(3회). 코드·이미지는 같음
+# - 원인 미확인. 호스트(노트북·WSL) 상태 차이로 보임 (추정)

@@ -1,0 +1,55 @@
+# GET /daily-tracks/yesterday 개선 ① 후 2회차 (fetch join + selected_date 인덱스)
+# - 일시: 2026-12-03, app StartedAt 2026-12-03T05:26:39Z (= 14:26:39 KST) 직후 시작
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로
+# - 조건: 1회차(2026-12-01)와 같음. 12/3 측정 전 AI가 확인: 코드 953433a, 앱 이미지 3e7433bc17fc,
+#   mysql·redis·qdrant 이미지 ID 12/1과 동일, redis 실행 중, maple-backend-postgres-1 정지
+# - 1회차와 측정 날짜가 다름 (1회차 12/1, 2회차 12/3)
+# - k6 요약 원본 JSON: 2026-12-03-k6-yesterday-after-run2.json
+#   (k6 실행 시 OUT 이 2026-12-01-...-run2.json 으로 저장되어, 측정 날짜에 맞게 AI가 파일 이름만 바꿈)
+
+# ===== k6 =====
+
+API=yesterday  BASE_URL=http://localhost:8080  STAGE=3m  WARMUP=1m(10 VUs)
+stage   reqs     req/s    p50(ms)  p95(ms)  p99(ms)  max(ms)  error%
+vu50    516      2.9      16008.0  36308.5  49284.4  60005.6  0.4
+vu100   674      3.7      29780.0  43959.3  48849.2  58932.0  8.0
+vu200   945      5.3      41366.5  59966.5  60006.1  60062.4  60.8
+
+running (13m50.5s), 000/200 VUs, 2260 complete and 0 interrupted iterations
+warmup ✓ [======================================] 10 VUs   1m0s
+vu50   ✓ [======================================] 50 VUs   3m0s
+vu100  ✓ [======================================] 100 VUs  3m0s
+vu200  ✓ [======================================] 200 VUs  3m0s
+
+# 성공 건수 (JSON http_req_failed 의 fails 값): vu50 514, vu100 620, vu200 370
+
+# ===== 측정 중 DB 커넥션 상태 (vu100 단계쯤, 3번 연속 실행) =====
+
+> docker compose exec db sh -c "exec mysql -uroot -p$MYSQL_ROOT_PASSWORD -e \"SELECT command, COUNT(*) FROM information_schema.processlist WHERE user='social-media-user' GROUP BY command\""
++---------+----------+
+| command | COUNT(*) |
++---------+----------+
+| Sleep   |       30 |
++---------+----------+
+(3번 모두 Sleep 30, Query 0)
+
+# ===== 종료 후 확인 =====
+
+> docker inspect noraemoa-app-1 --format "OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}"
+OOMKilled=false Restarts=0 StartedAt=2026-12-03T05:26:39.297412409Z
+
+# ===== 앱 로그 집계 (AI가 실행: docker compose logs --since 2026-12-03T05:26:00Z app, 메시지가 나온 로그 줄 수) =====
+# (에러 1건이 Caused by 줄 여러 개로 찍혀서 줄 수 ≠ 에러 건수. active=30, idle=0 줄 수가 1회차와 우연히 같아 시각별로 다시 셈:
+#  05:32~05:43 UTC 사이에만 있음 → 이번 회차 로그가 맞음)
+#   1,680  ... (total=30, active=30, idle=0, waiting=N)
+#      78  active=29, idle=1
+#      15  active=29, idle=0
+#       9  active=28, idle=2
+#      69  Broken pipe
+#      23  ClientAbortException
+#   (OutOfMemoryError 없음)
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - DB 커넥션 30개가 모두 Sleep(쿼리 실행 안 함)이고, 같은 시간대 Hikari 에러는 대부분 active=30, idle=0
+#   → 커넥션 30개를 앱이 모두 빌려 간 채로 DB에서는 아무 쿼리도 하지 않는 상태 (OSIV 가설과 일치)
+# - 1회차보다 크게 좋음 (vu50 p50 31.2s → 16.0s, 에러 9.2% → 0.4%). 날짜·PC 상태 차이가 섞였을 수 있음 → 3회차로 판단
