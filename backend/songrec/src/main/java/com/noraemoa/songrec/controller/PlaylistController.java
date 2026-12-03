@@ -13,15 +13,11 @@ import com.noraemoa.songrec.dto.response.playlist.PlaylistWithLikedResponseDto;
 import com.noraemoa.songrec.dto.response.playlist.PopularPlaylistResponseDto;
 import com.noraemoa.songrec.dto.response.track.TrackResponseDto;
 import com.noraemoa.songrec.integration.spotify.dto.SpotifyTrackResponseDto;
-import com.noraemoa.songrec.repository.projection.PopularPlaylistRow;
 import com.noraemoa.songrec.service.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -69,9 +65,7 @@ public class PlaylistController {
   @GetMapping("/popular")
   public List<PopularPlaylistResponseDto> getPopularPlaylists(@RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "10") int size){
-    Pageable pageable = PageRequest.of(page,size);
-    Page<PopularPlaylistRow> playlists=playlistService.getPopularPlaylists(pageable);
-    return playlists.map(PopularPlaylistResponseDto::from).stream().toList();
+    return playlistService.getPopularPlaylists(page, size);
   }
 
   @GetMapping("/{playlistId}")

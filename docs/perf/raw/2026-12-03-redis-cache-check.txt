@@ -1,0 +1,60 @@
+# 개선 ② Redis 캐시 동작 확인 (부분 구현, 부하 측정 아님)
+# - 일시: 2026-12-03, 이미지 51b8e5091641, app 시작 완료 17:29:59 KST
+# - 실행자: 사용자 직접 실행, 출력 원문 그대로 (GET 결과는 첫 항목만 남기고 줄임, 표시 줄임은 [...])
+# - 설계: 키 popularPlaylists::{page}:{size}, TTL 60초, JSON 저장, @Cacheable(sync = true),
+#         Redis 오류 시 로그만 남기고 DB 조회(F1), Redis 응답 대기 500ms
+# - gradlew.bat test: BUILD SUCCESSFUL
+
+# ===== ① 캐시 저장 =====
+> k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js
+INFO[0012] 조건 확인: 인기 목록 0페이지 10건                         source=console
+running (00m12.3s), 0/1 VUs, 1 complete and 0 interrupted iterations
+
+> docker compose exec redis redis-cli KEYS "popularPlaylists*"
+1) "popularPlaylists::0:10"
+
+> docker compose exec redis redis-cli TTL "popularPlaylists::0:10"
+(integer) 35
+
+> docker compose exec redis redis-cli GET "popularPlaylists::0:10"
+"[\"java.util.ArrayList\",[{\"@class\":\"com.noraemoa.songrec.dto.response.playlist.PopularPlaylistResponseDto\",\"id\":1017537,\"userId\":1031210,\"username\":\"dummy31210\",\"title\":\"\xeb\x8d\x94\xeb\xaf\xb8 \xed\x94\x8c\xeb\xa0\x88\xec\x9d\xb4\xeb\xa6\xac\xec\x8a\xa4\xed\x8a\xb8 17537\",\"thumbnailUrl\":null,\"visibility\":\"PUBLIC\",\"likeCount\":116},[...10건 중 나머지 9건]]]"
+
+# ===== ② 캐시 적중 (60초 안에 한 번 더) =====
+> k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js
+running (00m00.7s), 0/1 VUs, 1 complete and 0 interrupted iterations
+
+> docker compose logs --since 1m app | findstr /c:"JDBC statements"
+app-1  |     9373475 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     142713327 nanoseconds spent executing 2 JDBC statements;
+app-1  |     1927513 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     1601841554 nanoseconds spent executing 2 JDBC statements;
+app-1  |     0 nanoseconds spent preparing 0 JDBC statements;
+app-1  |     0 nanoseconds spent executing 0 JDBC statements;
+app-1  |     4054072 nanoseconds spent preparing 2 JDBC statements;
+app-1  |     23512078 nanoseconds spent executing 2 JDBC statements;
+app-1  |     0 nanoseconds spent preparing 0 JDBC statements;
+app-1  |     0 nanoseconds spent executing 0 JDBC statements;
+app-1  |     0 nanoseconds spent preparing 0 JDBC statements;
+app-1  |     0 nanoseconds spent executing 0 JDBC statements;
+
+# ===== ③ Redis 정지 상태 (F1) =====
+> docker compose stop redis
+> k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js
+INFO[0001] 조건 확인: 인기 목록 0페이지 10건                         source=console
+running (00m02.3s), 0/1 VUs, 1 complete and 0 interrupted iterations
+
+> docker compose logs --since 1m app | findstr /c:"캐시 조회 실패"
+(출력 없음 — cmd findstr 이 한글 UTF-8 로그와 인코딩이 맞지 않아 찾지 못한 것으로 보임)
+
+# AI가 같은 로그를 다시 확인 (docker compose logs --since 10m app | grep WARN):
+app-1  | 2026-12-03T17:31:32.225+09:00  WARN 1 --- [songrec] [llEventLoop-4-2] i.l.core.protocol.ConnectionWatchdog     : Cannot reconnect to [redis/<unresolved>:6379]: connection timed out after 500 ms: redis/172.20.0.5:6379
+app-1  | 2026-12-03T17:31:35.789+09:00  WARN 1 --- [songrec] [nio-8080-exec-2] c.noraemoa.songrec.config.CacheConfig    : 캐시 조회 실패, DB로 조회: cache=popularPlaylists, key=0:10, error=Redis command timed out
+app-1  | 2026-12-03T17:31:36.961+09:00  WARN 1 --- [songrec] [nio-8080-exec-3] c.noraemoa.songrec.config.CacheConfig    : 캐시 조회 실패, DB로 조회: cache=popularPlaylists, key=0:10, error=Redis command timed out
+
+> docker compose start redis
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - ① 키 이름·TTL·JSON 저장 확인 (GET 의 한글은 redis-cli 가 바이트로 표시한 것, --raw 를 주면 글자로 보임)
+# - ② 세션별 쿼리 수: 로그인 2 → 첫 요청(캐시 없음) 2개 1.60초 → 0 → 로그인 2 → 0 → 0
+#   캐시 적중 요청은 JDBC 쿼리 0개 (0인 세션은 OSIV 가 열어 둔 세션으로 보임, 추정)
+# - ③ Redis 가 꺼져도 요청은 성공(10건). 요청마다 약 0.5초 기다린 뒤 DB 로 조회

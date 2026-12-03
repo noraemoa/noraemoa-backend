@@ -6,6 +6,7 @@ import com.noraemoa.songrec.domain.user.User;
 import com.noraemoa.songrec.domain.playlist.PlaylistVisibility;
 import com.noraemoa.songrec.dto.request.PlaylistCreateRequestDto;
 import com.noraemoa.songrec.dto.response.playlist.PlaylistWithLikedResponseDto;
+import com.noraemoa.songrec.dto.response.playlist.PopularPlaylistResponseDto;
 import com.noraemoa.songrec.global.exception.NotFoundException;
 import com.noraemoa.songrec.repository.PlaylistLikeRepository;
 import com.noraemoa.songrec.repository.PlaylistRepository;
@@ -13,10 +14,13 @@ import com.noraemoa.songrec.repository.projection.PopularPlaylistRow;
 import com.noraemoa.songrec.service.fileStorage.FileStorageService;
 import com.noraemoa.songrec.service.fileStorage.S3FileStorageService.StoredFile;
 import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -143,8 +148,18 @@ public class PlaylistService {
     return playlists.map(p-> PlaylistWithLikedResponseDto.from(p, likedPlaylistIds.contains(p.getId()))).stream().toList();
   }
 
+  /**
+   * 인기 플레이리스트 (개선 ②: Redis 캐시, TTL 60초).
+   * - 키: popularPlaylists::{page}:{size}
+   * - sync = true: 캐시가 비었을 때 같은 키 요청 중 하나만 DB를 조회하고 나머지는 그 결과를 기다린다 (서버 한 대 안에서만)
+   * - 프로젝션(PopularPlaylistRow)은 그대로 저장할 수 없어 DTO로 바꿔서 저장한다.
+   *   JSON 저장 시 타입 정보가 남으므로, 읽어 올 수 있는 ArrayList 로 담는다 (Stream.toList()의 불변 리스트는 복원 불가)
+   */
+  @Cacheable(cacheNames = "popularPlaylists", key = "#page + ':' + #size", sync = true)
   @Transactional(readOnly = true)
-  public Page<PopularPlaylistRow> getPopularPlaylists(Pageable pageable) {
-    return playlistRepository.findPopularPlaylists(pageable);
+  public List<PopularPlaylistResponseDto> getPopularPlaylists(int page, int size) {
+    Page<PopularPlaylistRow> rows = playlistRepository.findPopularPlaylists(PageRequest.of(page, size));
+    return rows.map(PopularPlaylistResponseDto::from).stream()
+        .collect(Collectors.toCollection(ArrayList::new));
   }
 }
