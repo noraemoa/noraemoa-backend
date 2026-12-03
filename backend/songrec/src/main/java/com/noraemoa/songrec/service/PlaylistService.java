@@ -151,7 +151,8 @@ public class PlaylistService {
   /**
    * 인기 플레이리스트 (개선 ②: Redis 캐시, TTL 60초).
    * - 키: popularPlaylists::{page}:{size}
-   * - sync = true: 캐시가 비었을 때 같은 키 요청 중 하나만 DB를 조회하고 나머지는 그 결과를 기다린다 (서버 한 대 안에서만)
+   * - sync = true + 잠금 캐시 쓰기 도구(CacheConfig): 캐시가 비었을 때 한 요청만 DB를 조회하고 나머지는 Redis 잠금이 풀릴 때까지 기다린다
+   *   (sync = true 만으로는 기본 쓰기 도구에 잠금이 없어 동시 요청이 모두 DB로 갔다)
    * - 프로젝션(PopularPlaylistRow)은 그대로 저장할 수 없어 DTO로 바꿔서 저장한다.
    *   JSON 저장 시 타입 정보가 남으므로, 읽어 올 수 있는 ArrayList 로 담는다 (Stream.toList()의 불변 리스트는 복원 불가)
    */
