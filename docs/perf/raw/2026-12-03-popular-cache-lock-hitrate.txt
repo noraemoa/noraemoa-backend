@@ -1,0 +1,21 @@
+# 개선 ② 캐시 + 잠금 측정(2026-12-03 run1~3)의 캐시 히트율 — 앱 로그에서 집계 (새 측정 아님)
+# - 집계: AI가 실행. 같은 앱 컨테이너(이미지 dc4455bb, 측정 중 재시작만 함)의 로그를 회차별 시간 구간으로 나눠 셈
+#   docker compose logs --no-log-prefix --since 시작 --until 끝 app | grep -oE "executing [0-9]+ JDBC statements" | sort | uniq -c
+# - 해석 기준: popular 요청마다 Hibernate 세션 통계가 1개 찍힘 (OSIV 가 켜진 경로라 캐시 적중이어도 세션이 열림)
+#   쿼리 0개 = 캐시 적중, 쿼리 2개 = 캐시 미적중(목록 + 개수). 로그인(쿼리 2개)도 회차마다 1번 섞여 있으나 무시할 수준
+# - 구간은 회차 시작 시각(app StartedAt) 기준: run1 11:28:49Z, run2 11:42:32Z, run3 11:56:26Z
+
+== 2026-12-03T11:28:00Z ~ 2026-12-03T11:42:20Z   (run1)
+ 461994 executing 0 JDBC statements
+    171 executing 2 JDBC statements
+== 2026-12-03T11:42:20Z ~ 2026-12-03T11:56:20Z   (run2)
+ 418579 executing 0 JDBC statements
+    200 executing 2 JDBC statements
+== 2026-12-03T11:56:20Z ~ 2026-12-03T12:12:00Z   (run3)
+ 441838 executing 0 JDBC statements
+    108 executing 2 JDBC statements
+
+# 히트율 = 쿼리 0개 / 전체 (계산값, 워밍업 포함 전 구간)
+#   run1 99.963%, run2 99.952%, run3 99.976% → 중앙값 99.963%
+# 참고: 세션 수 합계(run1 462,165)는 k6 요청 수(단계별 합 451,709 + 워밍업)와 같은 규모
+# 캐시만(잠금 없음) 측정의 로그는 앱을 다시 빌드하면서 컨테이너가 새로 만들어져 남아 있지 않음 → 비교 불가

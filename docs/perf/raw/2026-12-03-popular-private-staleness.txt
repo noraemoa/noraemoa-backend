@@ -1,0 +1,36 @@
+# 개선 ② 정합성 확인: 플레이리스트를 비공개로 바꾼 뒤 인기 목록에서 언제 사라지는가 (TTL 60초, 쓰기 시 캐시 삭제 없음)
+# - 일시: 2026-12-03 21:28~21:36 KST
+# - 실행자: 사용자 직접 실행, 출력 원문에서 k6 배너·표는 줄임
+# - 방법: 1위 플레이리스트 id=1017537 을 DB에서 직접 PRIVATE 로 변경 (TTL만 쓰는 설계라 API로 바꿔도 캐시를 지우지 않으므로 관찰 결과는 같음)
+#         확인은 Redis 캐시 값(= 캐시 적중 시 API 응답 내용)에 id 가 있는지로 판단. 끝나고 PUBLIC 으로 되돌림
+
+# ===== 1차 시도 (관찰 실패) =====
+> k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js     (캐시 채움)
+> docker compose exec redis redis-cli --raw GET "popularPlaylists::0:10" | findstr /c:"1017537"
+["java.util.ArrayList",[{...,"id":1017537,...,"visibility":"PUBLIC","likeCount":116}, ...]   (있음)
+> docker compose exec redis redis-cli TTL "popularPlaylists::0:10"
+(integer) -2          ← 명령 사이에 이미 만료됨
+> UPDATE playlists SET visibility='PRIVATE' WHERE id=1017537   → 2026-12-03 21:28:23
+> k6 (요청) 후 GET | findstr 1017537   → (출력 없음), TTL 53
+# → 비공개 전환 시점에 캐시가 비어 있어, 바로 새 DB 값으로 채워짐. 늦게 반영되는 장면을 보지 못함 → 재시도
+> UPDATE ... visibility='PUBLIC'   (되돌림)
+
+# ===== 2차 시도 =====
+> k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js     (캐시 채움)
+> docker compose exec db sh -c "... UPDATE playlists SET visibility='PRIVATE' WHERE id=1017537; SELECT NOW(), id, visibility ..."
+| 2026-12-03 21:35:23 | 1017537 | PRIVATE    |
+> docker compose exec redis redis-cli --raw GET "popularPlaylists::0:10" | findstr /c:"1017537" >nul && echo STILL_VISIBLE || echo GONE
+STILL_VISIBLE
+> docker compose exec redis redis-cli TTL "popularPlaylists::0:10"
+(integer) 43
+(TTL 만큼 기다림)
+> k6 run --vus 1 --iterations 1 -e API=popular perf\k6\read-apis.js
+> docker compose exec redis redis-cli --raw GET "popularPlaylists::0:10" | findstr /c:"1017537" >nul && echo STILL_VISIBLE || echo GONE
+GONE
+> docker compose exec db sh -c "... UPDATE playlists SET visibility='PUBLIC' WHERE id=1017537 ..."
+| 1017537 | PUBLIC     |     (되돌림 완료)
+
+# ===== 해석 (AI 작성, 사용자 검토 필요) =====
+# - 비공개로 바꾼 뒤에도 캐시가 만료될 때까지(이번에는 확인 시점에 TTL 43초 남음) 인기 목록에 남아 있었다
+# - 만료 후 첫 요청에서 DB를 다시 조회해 목록에서 사라졌다
+# - 설계(T1)대로 최대 60초까지 늦게 반영된다. 보완책: 삭제·비공개 전환 때만 캐시 삭제(T3)
