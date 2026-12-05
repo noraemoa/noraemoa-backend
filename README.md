@@ -154,11 +154,7 @@ Spring Security 기반으로 인증 구조를 구성하고 JWT를 이용해 API 
 
 운영 서버가 없어, 로컬 Docker Compose 환경(앱·MySQL·Redis·Qdrant, 컨테이너별 CPU·메모리 상한)에 더미 데이터 100만 건을 넣고 k6로 부하를 재현했습니다. **모든 수치는 로컬 환경(노트북 i5-10210U, RAM 8GB) 기준 측정**이며, 같은 조건으로 3회 측정한 중앙값입니다. 측정 원본과 조건은 [`docs/perf/results.md`](docs/perf/results.md)와 [`docs/perf/raw/`](docs/perf/raw/)에 있습니다.
 
-## 1차 (2026-10): 추천 생성 API의 커넥션 점유
-
-추천 생성(`POST /requests`)이 OpenAI 응답을 기다리는 동안 DB 커넥션을 붙잡고 있던 구조를 트랜잭션 분리, OSIV 제외, 썸네일 비동기 처리로 바꿔 **요청당 커넥션 점유 시간을 21,977ms → 1,083ms(약 95%)** 줄였습니다. (로컬, 순차 3회 평균, [`docs/LEARNING-NOTES.md`](docs/LEARNING-NOTES.md))
-
-## 2차 (2026-11~12): 조회 API 2개
+## 조회 API 2개 (2026-11~12)
 
 ### ① 어제의 한 곡 `GET /daily-tracks/yesterday` — N+1 + 인덱스
 
