@@ -1,0 +1,5 @@
+CONTAINER ID   NAME                CPU %     MEM USAGE / LIMIT   MEM %     NET I/O           BLOCK I/O   PIDS
+93795ea173b5   noraemoa-app-1      101.54%   750.8MiB / 768MiB   97.76%    1.59GB / 1.12GB   0B / 0B     229
+a15e4f27593a   noraemoa-db-1       1.40%     581.4MiB / 1.5GiB   37.85%    6.37MB / 1.59GB   0B / 0B     65
+afedf3ed6c17   noraemoa-redis-1    0.78%     13.84MiB / 128MiB   10.82%    1.13kB / 0B       0B / 0B     6
+a7e90e237356   noraemoa-qdrant-1   0.08%     74.34MiB / 384MiB   19.36%    8.77kB / 7.81kB   0B / 0B     15
