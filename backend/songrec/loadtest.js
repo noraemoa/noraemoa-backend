@@ -2,6 +2,12 @@ import http from 'k6/http';
 import { check } from 'k6';
 
 const BASE_URL = 'http://localhost:8080';
+// 계정 정보는 저장소에 적지 않는다. 실행: k6 run -e K6_EMAIL=... -e K6_PASSWORD=... loadtest.js (cmd 에서는 set K6_PASSWORD=... 도 가능)
+const EMAIL = __ENV.K6_EMAIL || 'qqq@qqq.com';
+const PASSWORD = __ENV.K6_PASSWORD;
+if (!PASSWORD) {
+  throw new Error('K6_PASSWORD 환경변수가 없습니다');
+}
 
 const prompts = [
   "우울한 밤에 듣기 좋은 노래",
@@ -24,7 +30,7 @@ export const options = {
 export function setup() {
   const loginRes = http.post(
       `${BASE_URL}/auth/login`,
-      JSON.stringify({ email: 'qqq@qqq.com', password: 'qqq' }),
+      JSON.stringify({ email: EMAIL, password: PASSWORD }),
       { headers: { 'Content-Type': 'application/json' } }
   );
 
