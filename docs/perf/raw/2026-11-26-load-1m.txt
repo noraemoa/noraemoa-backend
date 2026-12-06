@@ -1,7 +1,7 @@
 # 더미 데이터 100만 건(1단계) 적재 로그 원본
 # - 일시: 2026-11-26 18:12:17 ~ 18:15:43 (KST, 로그의 NOW(6) 기준)
 # - 실행자: 사용자 직접 실행 (load-dummy.sql, mysql -vvv 출력을 그대로 저장)
-# - 환경: 로컬 Docker Compose db (MySQL 8.4.7, CPU 2 / 메모리 1.5GB, 버퍼 풀 768MB), PLAN.md 4장 사양
+# - 환경: 로컬 Docker Compose db (MySQL 8.4.7, CPU 2 / 메모리 1.5GB, 버퍼 풀 768MB), docs/perf/results.md 공통 조건
 # - 생성기: perf/dummy/DummyDataGenerator.java (seed 20261126, 기준일 2026-11-25), CSV 생성 8.7초(콘솔 출력)
 # - 원본 파일: D:\git-work\dummy-data\load-1m.log (.log 는 .gitignore 대상이라 .txt 로 복사)
 

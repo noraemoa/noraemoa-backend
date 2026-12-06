@@ -12,7 +12,7 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * noraemoa 2차 성능 개선용 더미 데이터 CSV 생성기 (docs/PLAN.md 4장).
+ * noraemoa 성능 측정용 더미 데이터 CSV 생성기 (데이터 규모는 docs/perf/results.md).
  *
  * 실행: java -Dfile.encoding=UTF-8 DummyDataGenerator.java <출력폴더> <BCrypt해시>
  *   예) java -Dfile.encoding=UTF-8 DummyDataGenerator.java D:\git-work\dummy-data "$2a$10$..."

@@ -1,7 +1,7 @@
 # GET /daily-tracks/yesterday k6 시험 실행 2회 (베이스라인 아님, 스크립트 점검용)
 # - 일시: 2026-11-29 (시각 미기록)
 # - 실행자: 사용자 직접 실행, 출력 원문 그대로 (사용자가 붙여 준 부분만)
-# - 환경: 로컬 Docker Compose (docs/PLAN.md 4·5장), 더미 100만 건(K1), 어제 3,000건
+# - 환경: 로컬 Docker Compose (docs/perf/results.md 공통 조건), 더미 100만 건(K1), 어제 3,000건
 # - 명령: k6 run -e API=yesterday -e STAGE=30s perf\k6\read-apis.js  (워밍업 10 VU 1분, 단계별 30초)
 # - 시험 1은 gracefulStop/간격 10초, 시험 2는 G1 수정(60초, 커밋 ae697ee) 후
 # - 단계가 30초라 VU마다 요청 1건씩만 끝나, 처리량·분위수는 참고용으로만 본다

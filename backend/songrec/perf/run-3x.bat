@@ -1,6 +1,6 @@
 @echo off
 REM ==========================================================================
-REM  noraemoa perf: run the R1 procedure 3 times in a row (docs/PLAN.md ch.5)
+REM  noraemoa perf: run the R1 procedure 3 times in a row (conditions: docs/perf/results.md)
 REM    shift-dates.sql -> restart db/app/redis -> wait for app -> k6 -> OOM check
 REM  Usage (from backend\songrec, cmd):
 REM    set K6_PASSWORD=...            (never written in this file)

@@ -1,7 +1,7 @@
 # Compose 첫 기동 직후 대기 상태 메모리 (M2 출발값 확인용, 부하 없음)
 # - 일시: 2026-11-24 (시각 미기록, app 기동 약 4분 후)
 # - 실행자: 사용자 직접 실행, 출력 원문 그대로 (아래 "원본" 구간은 수정하지 않음)
-# - 환경: 로컬 Docker Desktop(WSL2), docs/PLAN.md 4장 사양, backend/songrec/docker-compose.yml (DB TZ 추가 전)
+# - 환경: 로컬 Docker Desktop(WSL2), docs/perf/results.md 공통 조건, backend/songrec/docker-compose.yml (DB TZ 추가 전)
 # - 데이터: 2026-11-24 덤프(songrec-20261124.sql) 복원 상태, 더미 데이터 적재 전
 # - maple-backend-postgres-1(다른 프로젝트)은 켜져 있던 상태
 

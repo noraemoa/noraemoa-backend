@@ -1,7 +1,7 @@
 # GET /daily-tracks/yesterday 요청 1번당 JDBC 쿼리 수 (개선 전, N+1 확인)
 # - 일시: 2026-11-29 (시각 미기록)
 # - 실행자: 사용자 직접 실행, 출력 원문 그대로
-# - 환경: 로컬 Docker Compose (docs/PLAN.md 4·5장), 코드 기준 커밋 e3711af (앱 코드 변경 없음)
+# - 환경: 로컬 Docker Compose (docs/perf/results.md 공통 조건), 코드 기준 커밋 e3711af (앱 코드 변경 없음)
 # - 데이터: 더미 100만 건(K1), 어제 daily_track 3,000건
 # - 도구: k6 1 VU 1회 (--vus 1 --iterations 1 → 스크립트의 단계 시나리오는 무시됨, 표의 0은 정상)
 #         Hibernate generate_statistics 의 세션별 "JDBC statements" 로그

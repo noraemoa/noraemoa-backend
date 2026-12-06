@@ -1,4 +1,4 @@
-// noraemoa 2차 성능 개선 부하 테스트 (docs/PLAN.md 5장)
+// noraemoa 조회 API 부하 테스트 (측정 조건은 docs/perf/results.md)
 //
 // 대상(API 환경변수로 선택)
 //   yesterday : GET /daily-tracks/yesterday   (개선 ① N+1 + 인덱스)
