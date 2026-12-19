@@ -1,6 +1,5 @@
 package com.noraemoa.songrec.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.noraemoa.songrec.domain.track.Track;
 import com.noraemoa.songrec.dto.request.TrackCreateRequestDto;
 import com.noraemoa.songrec.global.exception.NotFoundException;
@@ -13,6 +12,7 @@ import com.noraemoa.songrec.integration.spotify.dto.SpotifySearchResponse;
 import com.noraemoa.songrec.integration.spotify.dto.SpotifyTrackResponseDto;
 import com.noraemoa.songrec.repository.TrackLikeRepository;
 import com.noraemoa.songrec.repository.TrackRepository;
+import com.noraemoa.songrec.repository.TrackSearchSpecification;
 import com.noraemoa.songrec.service.openai.TrackTagGenerationService;
 import com.noraemoa.songrec.service.qdrant.SongVectorIndexService;
 import java.util.HashSet;
@@ -29,10 +29,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TrackService {
 
+  private static final int SEARCH_LIMIT = 30;
+
   private final TrackRepository trackRepository;
   private final SpotifyApiClient spotifyApiClient;
   private final TrackLikeRepository trackLikeRepository;
-  private final ObjectMapper objectMapper;
   private final TrackTagGenerationService trackTagGenerationService;
   private final SongVectorIndexService songVectorIndexService;
 
@@ -101,21 +102,21 @@ public class TrackService {
 
   @Transactional(readOnly = true)
   public SpotifyTrackResponseDto search(Long userId, String query) {
-    SpotifySearchResponse spotifyTracks = spotifyApiClient.search(query);
-    try {
-      System.out.println(
-          objectMapper.writerWithDefaultPrettyPrinter()
-              .writeValueAsString(spotifyTracks)
-      );
-    } catch (Exception e) {
-      e.printStackTrace();
+    if (query.isBlank()) {
+      return SpotifyTrackResponseDto.fromTracks(List.of(), Set.of());
     }
-    List<String> spotifyIds = spotifyTracks.tracks().items().stream()
-        .map(SpotifySearchResponse.TrackItem::id).toList();
+
+    List<Track> tracks = trackRepository.findBy(TrackSearchSpecification.matches(query),
+        q -> q.limit(SEARCH_LIMIT).all());
+    if (tracks.isEmpty()) {
+      return SpotifyTrackResponseDto.fromTracks(List.of(), Set.of());
+    }
+
+    List<String> spotifyIds = tracks.stream().map(Track::getSpotifyId).toList();
     Set<String> likedSpotifyIds = new HashSet<>(
         trackLikeRepository.findLikedSpotifyIds(userId, spotifyIds));
 
-    return SpotifyTrackResponseDto.from(spotifyTracks, likedSpotifyIds);
+    return SpotifyTrackResponseDto.fromTracks(tracks, likedSpotifyIds);
   }
 
   @Transactional(readOnly = true)

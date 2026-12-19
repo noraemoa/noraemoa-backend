@@ -62,4 +62,23 @@ public class SpotifyTrackResponseDto {
 
     return SpotifyTrackResponseDto.builder().tracks(track).build();
   }
+
+  // DB에는 Spotify 아티스트 ID가 없으므로 artist는 비워 둔다.
+  public static SpotifyTrackResponseDto fromTracks(List<Track> tracks,
+      Set<String> likedSpotifyIds) {
+    List<TrackDetails> details = tracks.stream()
+        .map(t -> TrackDetails.builder()
+            .track(SpotifyTrack.builder()
+                .spotifyId(t.getSpotifyId())
+                .name(t.getName())
+                .artistName(t.getArtist())
+                .album(t.getAlbum())
+                .imageUrl(t.getImageUrl())
+                .durationMs(t.getDurationMs())
+                .liked(likedSpotifyIds.contains(t.getSpotifyId()))
+                .build())
+            .build()).toList();
+
+    return SpotifyTrackResponseDto.builder().tracks(details).build();
+  }
 }
