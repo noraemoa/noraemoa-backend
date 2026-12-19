@@ -2,6 +2,7 @@ package com.noraemoa.songrec.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.noraemoa.songrec.config.QdrantInitializer;
 import com.noraemoa.songrec.domain.track.Track;
 import com.noraemoa.songrec.integration.spotify.dto.SpotifyTrackResponseDto;
 import com.noraemoa.songrec.repository.TrackRepository;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 class TrackSearchTest {
 
   private static final Long USER_ID = 1L;
+
+  // 기동 시 Qdrant 에 컬렉션 생성 요청을 보내므로 외부 서버 없이 뜨도록 대체한다.
+  @MockBean
+  private QdrantInitializer qdrantInitializer;
 
   @Autowired
   private TrackService trackService;
